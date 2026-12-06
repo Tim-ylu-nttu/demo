@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BGP × RPKI 互動示範</title>
+<style>
+:root{--bg:#071321;--panel:#102238;--panel2:#142b43;--ink:#f2f7fc;--muted:#a7b7c8;--cyan:#39d6d0;--blue:#5b9bff;--green:#69d99a;--orange:#ffb454;--red:#ff6678;--line:#29435a}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#102641 0,transparent 38%),var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1200px;margin:auto;padding:28px 22px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding-bottom:18px}.eyebrow{color:var(--cyan);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase}.top h1{font-size:clamp(25px,4vw,40px);line-height:1.15;margin:6px 0}.top p{color:var(--muted);margin:6px 0}.tag{border:1px solid #3c647c;border-radius:999px;padding:7px 12px;color:var(--cyan);white-space:nowrap;font-size:12px}
+.grid{display:grid;grid-template-columns:350px 1fr;gap:18px;margin-top:20px}.panel{background:linear-gradient(160deg,#11243a,#0d1c2d);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 14px 38px #0003}.panel h2{font-size:18px;margin:0 0 14px}.field{margin:14px 0}.field label{display:block;color:var(--muted);font-size:13px;margin-bottom:6px}select,input{background:#081624;border:1px solid #34516a;border-radius:9px;color:var(--ink);padding:10px 11px;width:100%;font:inherit}select:focus,input:focus{outline:2px solid var(--cyan)}.toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #20364b}.toggle span{font-size:14px}.switch{width:46px;height:26px;border:0;border-radius:30px;background:#334c64;position:relative;cursor:pointer;flex:none}.switch:after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:white;left:4px;top:4px;transition:.18s}.switch.on{background:#15887e}.switch.on:after{left:24px}.small{font-size:12px;color:var(--muted)}.result{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;margin-top:16px;border:1px solid var(--line);background:#091725}.badge{font-weight:900;font-size:13px;letter-spacing:.04em;border-radius:8px;padding:7px 10px;min-width:102px;text-align:center}.badge.valid{background:#173c31;color:var(--green)}.badge.invalid{background:#451f2b;color:var(--red)}.badge.unknown{background:#48351d;color:var(--orange)}.routebox{font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;background:#07111c;padding:12px;border-radius:10px;overflow-wrap:anywhere;border:1px solid #1d3449}.right{display:grid;grid-template-rows:auto auto 1fr;gap:18px}.toprow{display:grid;grid-template-columns:1fr 1fr;gap:18px}.metric{font-size:24px;font-weight:900;margin-top:3px}.metriclabel{color:var(--muted);font-size:12px}.network{min-height:290px;position:relative;overflow:hidden}.network h2{margin-bottom:10px}.nodes{display:flex;align-items:center;justify-content:space-around;gap:9px;min-height:176px;position:relative}.node{position:relative;z-index:2;width:155px;min-height:88px;text-align:center;border-radius:14px;border:1px solid #3b5a74;padding:12px 8px;background:linear-gradient(150deg,#193652,#10243a)}.node b{display:block;font-size:17px}.node small{color:var(--muted);display:block;margin-top:3px}.node.origin{border-color:#37a078}.node.bad{border-color:#cc5264}.line{height:3px;flex:1;min-width:16px;background:var(--cyan);position:relative}.line:after{content:"";position:absolute;right:-1px;top:-4px;border-width:5px 0 5px 8px;border-style:solid;border-color:transparent transparent transparent var(--cyan)}.line.danger{background:var(--red)}.line.danger:after{border-left-color:var(--red)}.traffic{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:var(--muted);font-size:13px}.explain{border-left:3px solid var(--cyan);padding:3px 0 3px 12px;margin-top:14px;color:#d8e5ef}.controls{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.btn{background:#153652;border:1px solid #3f6b88;border-radius:9px;color:var(--ink);padding:9px 12px;cursor:pointer;font-weight:700}.btn:hover{background:#1a486c}.btn.active{background:#0f534f;border-color:var(--cyan);color:#aafff3}.foot{font-size:12px;color:var(--muted);margin-top:20px}.foot a{color:var(--cyan)}.callout{border:1px solid #70572d;background:#241e14;border-radius:12px;padding:12px 14px;color:#f5ddb2;font-size:13px;margin-top:14px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.toprow{grid-template-columns:1fr 1fr}.tag{display:none}.node{width:120px}.nodes{gap:5px}}@media(max-width:560px){.toprow{grid-template-columns:1fr}.nodes{flex-direction:column}.line{width:3px;height:22px;flex:none}.line:after{right:-4px;top:auto;bottom:-1px;border-width:8px 5px 0;border-color:var(--cyan) transparent transparent}.line.danger:after{border-left-color:transparent;border-top-color:var(--red)}.network{min-height:450px}.traffic{bottom:0}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="top"><div><div class="eyebrow">Routing security · local interactive demo</div><h1>BGP 跨網路由 × RPKI</h1><p>切換 ROA、公告與 ROV 政策，觀察「驗證結果」如何影響路由傳播。</p></div><div class="tag">教學用模擬｜不會送出真實 BGP</div></header>
+<div class="grid">
+<section class="panel">
+<h2>① 設定路由公告</h2>
+<div class="field"><label for="scenario">情境</label><select id="scenario">
+<option value="valid">正常公告：ROA 匹配</option><option value="hijack">錯誤 origin：前綴劫持</option><option value="notfound">沒有 ROA：NotFound</option><option value="more">過長前綴：maxLength 不符</option><option value="leak">有效 origin，但路由外洩</option></select></div>
+<div class="field"><label for="prefix">公告前綴</label><input id="prefix" value="198.51.100.0/24"></div>
+<div class="field"><label for="origin">公告起源 ASN</label><input id="origin" value="AS65001"></div>
+<div class="toggle"><span>Transit AS65010 啟用 ROV<br><small class="small">拒絕 RPKI Invalid</small></span><button id="rov1" class="switch on" aria-label="切換 transit ROV"></button></div>
+<div class="toggle"><span>Transit AS65020 啟用 ROV<br><small class="small">拒絕 RPKI Invalid</small></span><button id="rov2" class="switch on" aria-label="切換 second ROV"></button></div>
+<div class="field"><label>ROA（本模擬基準）</label><div class="routebox">198.51.100.0/24 · Origin AS65001 · maxLength /24</div></div>
+<div class="controls"><button class="btn active" data-case="valid">正常</button><button class="btn" data-case="hijack">劫持</button><button class="btn" data-case="notfound">無 ROA</button><button class="btn" data-case="more">maxLength</button><button class="btn" data-case="leak">外洩</button></div>
+<div class="callout" id="policyNote">提醒：ROV 只做起源驗證；標成 Invalid 之後，是否拒絕取決於路由器政策。</div>
+</section>
+<div class="right">
+<div class="toprow">
+<section class="panel"><div class="metriclabel">ROV 驗證狀態</div><div class="result"><span id="badge" class="badge valid">VALID</span><span id="why">Origin 與前綴長度符合 ROA</span></div></section>
+<section class="panel"><div class="metriclabel">模擬路由結果</div><div id="outcome" class="metric" style="color:var(--green)">合法路由被接受</div><div id="outcomeSub" class="small">ROV 開啟：路由通過檢查</div></section>
+</div>
+<section class="panel network"><h2>② 路由公告與可能的封包路徑</h2>
+<div class="nodes" id="nodes">
+<div class="node origin" id="n1"><b>AS65001</b><small>合法起源網路</small></div><div class="line" id="l1"></div>
+<div class="node" id="n2"><b>AS65010</b><small>Transit ISP · ROV ON</small></div><div class="line" id="l2"></div>
+<div class="node" id="n3"><b>AS65020</b><small>Transit ISP · ROV ON</small></div><div class="line" id="l3"></div>
+<div class="node" id="n4"><b>使用者</b><small>收到可達性</small></div>
+</div><div class="traffic" id="traffic">公告傳播方向 →　｜　資料封包依選出的路徑回到 origin</div>
+<div class="explain" id="explain">正確公告：有涵蓋 ROA，而且 AS65001 與 /24 長度符合。若路徑可達，封包依正常 BGP 路由送往合法網路。</div>
+</section>
+<section class="panel"><h2>③ 本情境觀察重點</h2><div id="takeaway"></div><div class="foot">模擬採用文件示例前綴 198.51.100.0/24（RFC 5737）。狀態邏輯依 RFC 6811 簡化；不代表實際全球路由器數據或真實網路政策。</div></section>
+</div>
+</div>
+<p class="foot">延伸展示：<a href="https://stat.ripe.net/" target="_blank" rel="noreferrer">RIPEstat</a>　·　<a href="https://bgp.he.net/report/rpki_and_aspa" target="_blank" rel="noreferrer">HE RPKI &amp; ASPA Report</a>　·　<a href="https://ris.ripe.net/" target="_blank" rel="noreferrer">RIPE RIS</a>　·　<a href="https://blog.cloudflare.com/cloudflare-1111-incident-on-june-27-2024/" target="_blank" rel="noreferrer">Cloudflare 1.1.1.1 事故報告</a></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);let rov=[true,true];let scenario='valid';
+const cases={
+ valid:{prefix:'198.51.100.0/24',origin:'AS65001',state:'VALID',why:'Origin 與前綴長度符合 ROA',color:'valid',out:'合法路由被接受',sub:'ROV 開啟：路由通過檢查',explain:'正確公告：有涵蓋 ROA，而且 AS65001 與 /24 長度符合。若路徑可達，封包依正常 BGP 路由送往合法網路。',take:'<b>看點：</b>ROV 不是把所有公告都擋掉，而是比對公告的前綴、起源 ASN 與 maxLength。'},
+ hijack:{prefix:'198.51.100.0/24',origin:'AS65099',state:'INVALID',why:'ROA 涵蓋此路由，但 origin ASN 不符',color:'invalid',out:'ROV 節點拒絕此路由',sub:'AS65010 / AS65020 會擋下 Invalid',explain:'錯誤起源：ROA 授權 AS65001，公告卻宣稱 AS65099。兩個 Transit 都啟用 ROV，因此不再向下游傳播。關閉某個節點的 ROV，錯誤路由便可能越過該節點。',take:'<b>看點：</b>狀態是 Invalid；能不能擋住，取決於路徑上實際部署並執行 ROV 的網路。'},
+ notfound:{prefix:'203.0.113.0/24',origin:'AS65099',state:'NOT FOUND',why:'沒有任何 ROA 覆蓋這個示例前綴',color:'unknown',out:'路由依一般政策被接受',sub:'NotFound 不等於「安全」',explain:'沒有可比對的 ROA，所以無法依 RPKI 判斷這個起源是否獲授權。常見作法是不全面拒絕 NotFound，改由客戶前綴清單、IRR、社群政策與監控輔助。',take:'<b>看點：</b>ROA 覆蓋缺口內，RPKI 沒有判斷依據；不應把 NotFound 說成 Valid。'},
+ more:{prefix:'198.51.100.0/25',origin:'AS65001',state:'INVALID',why:'ROA maxLength=/24；公告 /25 超出授權長度',color:'invalid',out:'ROV 節點拒絕此路由',sub:'即使 ASN 正確，長度仍可能 Invalid',explain:'這是較具體的子前綴。origin ASN 正確，但 ROA 只允許到 /24，因此 /25 不匹配。若 maxLength 設得過寬，保護範圍也會變弱；設得太窄又可能誤擋合法流量工程公告。',take:'<b>看點：</b>最小化 maxLength，並納入正常去聚合與備援公告需求。'},
+ leak:{prefix:'198.51.100.0/24',origin:'AS65001',state:'VALID',why:'起源仍符合 ROA；ROV 不檢查傳播關係',color:'valid',out:'ROV 允許，但路徑可能外洩',sub:'Valid 不表示 AS_PATH／商業政策正確',explain:'設定為從 Provider A 學到的路由，被錯誤轉告給 Provider B。起源仍是合法 AS65001，ROV 所檢查的資訊未改變，所以路由可能仍為 Valid。需要出口過濾、BGP Roles/OTC、ASPA 與監控等機制補足。',take:'<b>看點：</b>這是 RPKI 的邊界案例：ROV 驗 origin，不驗路徑是否合乎商業關係。'}
+};
+function setCase(c){scenario=c;let d=cases[c];$('#prefix').value=d.prefix;$('#origin').value=d.origin;render();document.querySelectorAll('[data-case]').forEach(b=>b.classList.toggle('active',b.dataset.case===c))}
+function render(){let d=cases[scenario];$('#prefix').value=$('#prefix').value||d.prefix;$('#origin').value=$('#origin').value||d.origin;let state=d.state;
+// Allow edits and re-evaluate against the teaching ROA, except the deliberate leak scenario.
+if(scenario!=='leak'){
+ let p=$('#prefix').value.trim(),o=$('#origin').value.trim().toUpperCase();
+ if(p==='203.0.113.0/24') state='NOT FOUND';
+ else if(p==='198.51.100.0/25' || (p==='198.51.100.0/24'&&o!=='AS65001')) state='INVALID';
+ else if(p==='198.51.100.0/24'&&o==='AS65001') state='VALID';
+ else state='NOT FOUND';
+}
+let badge=$('#badge');badge.textContent=state;badge.className='badge '+(state==='VALID'?'valid':state==='INVALID'?'invalid':'unknown');
+$('#why').textContent=state==='VALID'?(scenario==='leak'?'Origin 符合 ROA，但路徑關係未驗證':'Origin 與前綴長度符合 ROA'):state==='INVALID'?(scenario==='more'?'ROA maxLength=/24；公告 /25 超出授權長度':'ROA 涵蓋此路由，但 origin ASN 不符'):'沒有任何 ROA 覆蓋這個示例前綴';
+let rejected=state==='INVALID'&&rov.some(Boolean);let out=rejected?'ROV 節點拒絕此路由':state==='INVALID'?'Invalid 仍可能繼續傳播':scenario==='leak'?'ROV 允許，但路徑可能外洩':state==='NOT FOUND'?'路由依一般政策被接受':'合法路由被接受';
+$('#outcome').textContent=out;$('#outcome').style.color=rejected?'var(--red)':(state==='INVALID'||scenario==='leak')?'var(--orange)':'var(--green)';
+$('#outcomeSub').textContent=rejected?`ROV ON 節點：${rov.map((v,i)=>v?`AS650${i===0?'10':'20'} 拒絕`:`AS650${i===0?'10':'20'} 不驗證`).join('；')}`:state==='INVALID'?'兩個中繼都未執行 ROV，錯誤公告仍可能擴散':'NotFound / Valid 會繼續依本地政策處理';
+$('#explain').textContent=scenario==='leak'?cases.leak.explain:(state==='INVALID'&& !rejected?'Invalid 已被標記，但本模擬中的兩個 Transit 都關閉 ROV，所以路由仍可傳播。'+d.explain:d.explain);
+$('#takeaway').innerHTML=d.take;
+$('#n1').className='node '+(scenario==='hijack'?'bad':'origin');$('#n1').querySelector('b').textContent=scenario==='hijack'?'AS65099':'AS65001';$('#n1').querySelector('small').textContent=scenario==='hijack'?'錯誤起源公告':'合法起源網路';
+for(let i=1;i<=2;i++){let el=$('#n'+(i+1));el.querySelector('small').textContent=`Transit ISP · ROV ${rov[i-1]?'ON':'OFF'}`;el.style.borderColor=rov[i-1]?'#3b5a74':'#ffb454'}
+$('#n4').querySelector('small').textContent=rejected?'未收到此路由':'收到可達性公告';for(let i=1;i<=3;i++)$('#l'+i).classList.toggle('danger',(state==='INVALID'&&!rejected)||scenario==='leak');
+$('#traffic').textContent=scenario==='leak'?'起源公告仍有效；路由卻被錯誤轉傳 →　｜　ROV 不會檢查這種關係違規':'公告傳播方向 →　｜　資料封包依各 AS 最佳路由反向轉送';
+$('#policyNote').textContent=state==='INVALID'?(rejected?'目前至少一個中繼啟用 reject-invalid；若其餘節點不驗證，其他觀測點仍可能看到錯誤路由。':'目前兩個中繼都未啟用 ROV：Invalid 只是狀態，並未自動拒絕。'):'提醒：ROV 只做起源驗證；Valid 也不代表整條 AS_PATH 安全。';}
+$('#rov1').onclick=()=>{rov[0]=!rov[0];$('#rov1').classList.toggle('on',rov[0]);render()};$('#rov2').onclick=()=>{rov[1]=!rov[1];$('#rov2').classList.toggle('on',rov[1]);render()};$('#scenario').onchange=e=>setCase(e.target.value);document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>{$('#scenario').value=b.dataset.case;setCase(b.dataset.case)});$('#prefix').oninput=render;$('#origin').oninput=render;render();
+</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body></html>
